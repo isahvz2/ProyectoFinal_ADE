@@ -1,0 +1,2 @@
+start_gen,end_gen,analisis_disponible,hv_start,hv_end,delta_hv,delta_hv_percent,mean_delta_hv_percent,max_delta_hv_percent,threshold_percent,hv_aplanado,criterio
+2700,3000,True,0.8016836617315078,0.8042149279968559,0.0025312662653480533,0.31574377602768217,0.010510218860776212,0.0974428985010765,1.0,True,HV aplanado si su crecimiento acumulado en la ventana es <= 1 %.
