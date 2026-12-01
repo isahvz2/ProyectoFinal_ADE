@@ -126,6 +126,13 @@ def construir_serie(p, carpeta):
     fecha = pd.DatetimeIndex(clima.fecha)
     eta_G, eta_T, _ = eficiencias_pv(clima.G.values, clima.T_amb.values, p)
     eta_v = eficiencia_wt(clima.v.values, p)
+    curva = carpeta / "curva_wt.csv"                     # curva de potencia del fabricante (opcional)
+    if curva.exists():
+        c = pd.read_csv(curva)                            # columnas: v_ms, P_kW
+        P_nom = float(c.P_kW.max()) if "P_nom_kW" not in c else float(c.P_nom_kW.iloc[0])
+        v = clima.v.values
+        eta_v = np.interp(v, c.v_ms.values, c.P_kW.values / P_nom, left=0.0, right=0.0)
+        eta_v[(v < p["v_ci"]) | (v > p["v_co"])] = 0.0
     D_C, D_NC, A, EF_red = cargar_perfiles(carpeta / "perfiles.csv")
     elegidos = dias_representativos(clima)
     if p["modo"] == "representativo":

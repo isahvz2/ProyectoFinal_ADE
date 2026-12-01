@@ -61,6 +61,12 @@ class Microrred(Problem):
         # Vida calendario de la batería a la temperatura de Barranquilla (Arrhenius: se reduce a la
         # mitad por cada 10 °C sobre la referencia). Parámetro calculado, no depende de x.
         self.L_cal = p["L_cal_ref"] * 2.0 ** (-(p["T_bss"] - p["T_ref_bss"]) / 10.0)
+        # Reserva de resiliencia: horas con red en las que una falla empieza en las próximas 6 h.
+        # En ellas la reparación carga la batería al máximo (se prepara para operar en isla).
+        A = np.asarray(serie.A)
+        self.precarga = np.zeros(len(A), dtype=bool)
+        for k in range(1, 7):
+            self.precarga[:-k] |= (A[:-k] == 1) & (A[k:] == 0)
 
     def dod(self, X):
         """DoD de cada individuo: gen 4 si hay degradación; DoD_base fija en el modelo base."""
@@ -85,8 +91,16 @@ class Microrred(Problem):
         # Balance: P_PV + P_WT + P_EG·A + P_dis - D_C - D_NC·x_NC - P_ch = 0
         residuo = s.D_C + D_NC + P_ch - P_PV - P_WT - P_dis
         P_EG = residuo * s.A                            # con A_t = 0 la red no aporta
-        desbalance_isla = np.abs(residuo) * (1 - s.A)   # debe ser 0 en las horas de falla
-        desbalance_isla[desbalance_isla < 1e-6] = 0.0   # tolerancia numérica [kW]
+        if p["venta"]:
+            # La exportación por encima del límite de la conexión se recorta (limitación de inyección
+            # del inversor); solo la COMPRA por encima de la capacidad de la conexión es violación.
+            P_EG = np.maximum(P_EG, -p["P_EG_max"])
+        # En isla (A_t = 0) el déficit debe ser 0. El EXCEDENTE que la batería no absorbe se vierte
+        # (curtailment): el inversor Huawei limita la potencia FV y el aerogenerador regula por pérdida
+        # aerodinámica; así operan las microrredes reales en isla, en vez de declarar infactible el diseño.
+        desbalance_isla = np.maximum(residuo, 0.0) * (1 - s.A)   # solo el déficit es violación
+        desbalance_isla[desbalance_isla < 1e-6] = 0.0            # tolerancia numérica [kW]
+        P_vert = np.maximum(-residuo, 0.0) * (1 - s.A)            # potencia vertida en isla [kW]
 
         # Inversión
         C_inv = (Cap_PV * p["C_PV"] + Cap_WT * p["C_WT"] + Cap_BSS * p["C_BSS"]).ravel()
@@ -124,13 +138,15 @@ class Microrred(Problem):
 
         # Límite de intercambio con la red (escenario regulatorio)
         if p["venta"]:
-            viol_red = np.maximum(0.0, np.abs(P_EG) - p["P_EG_max"])
+            # La exportación por encima del límite se recorta (limitación de inyección del inversor);
+            # solo la compra por encima de la capacidad de la conexión es violación.
+            viol_red = np.maximum(0.0, P_EG - p["P_EG_max"])
         else:
             viol_red = np.maximum(0.0, -P_EG)
 
         return dict(Cap_PV=Cap_PV.ravel(), Cap_WT=Cap_WT.ravel(), Cap_BSS=Cap_BSS.ravel(),
                     P_PV=P_PV, P_WT=P_WT, P_ch=P_ch, P_dis=P_dis, P_EG=P_EG,
-                    D_NC_atendida=D_NC, residuo=residuo, desbalance_isla=desbalance_isla,
+                    D_NC_atendida=D_NC, residuo=residuo, desbalance_isla=desbalance_isla, P_vert=P_vert,
                     viol_red=viol_red, C_inv=C_inv, C_om=C_om, C_deg=C_deg,
                     DoD=DoD.ravel(), c_deg=c_deg.ravel(), N_vida=N_vida.ravel(), E_dis=E_dis, EFC=EFC,
                     L_cic=L_cic, L_bss=np.minimum(L_cic, self.L_cal), viol_vida=viol_vida, emis=emis,
@@ -158,6 +174,7 @@ class ReparacionBSS(Repair):
     0) (Proyecto final) Con red disponible (A_t = 1) la carga no crítica se conecta (x_NC = 1):
        desconectarla cuesta C_ENS > C_EG y "reduciría" emisiones sin servir la demanda.
     4) En las horas de falla (A_t = 0) usa la batería y x_NC para cerrar el balance en isla.
+    5) En las 6 h previas a una falla carga la batería al máximo (reserva de resiliencia).
        Lo que no se pueda cerrar queda como violación de restricción.
     Los genes se sobrescriben (reparación lamarckiana).
     """
@@ -195,6 +212,14 @@ class ReparacionBSS(Repair):
             P_ch = np.minimum(P_ch, Pch_disp)
             P_dis = np.minimum(P_dis, Pdis_disp)
 
+            if problem.precarga[t]:
+                # 5) Reserva de resiliencia: antes de una falla la batería se carga al máximo.
+                gen_t = X[:, 0] * problem.k_PV[t] + X[:, 1] * problem.k_WT[t]
+                holgura = p["P_EG_max"] - (s.D_C[t] + s.D_NC[t] - gen_t)   # sin pasar el límite de red
+                P_ch = np.minimum(Pch_disp, np.maximum(holgura, 0.0))
+                P_dis = np.zeros_like(P_dis)
+                X[:, o_xch + t] = (P_ch > 0).astype(float)
+                X[:, o_xdis + t] = 0.0
             if s.A[t] == 0:
                 # 4) Hora de falla (isla): no hay red que cierre el balance, así que la batería y
                 #    x_NC se ajustan para que P_PV + P_WT + P_dis - D_C - D_NC·x_NC - P_ch = 0.
@@ -204,7 +229,7 @@ class ReparacionBSS(Repair):
                 # déficit que la batería no cubre -> se desconecta la carga no crítica
                 deshacer = (R > Pdis_disp + 1e-9) & (xnc == 1)
                 xnc = np.where(deshacer, 0.0, xnc)
-                # excedente que la batería no absorbe -> se conecta la carga no crítica
+                # excedente que la batería no absorbe -> se conecta la carga no crítica (el resto se vierte)
                 conectar = (-R > Pch_disp + 1e-9) & (xnc == 0)
                 xnc = np.where(conectar, 1.0, xnc)
                 X[:, ix.xnc.start + t] = xnc

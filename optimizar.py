@@ -220,7 +220,8 @@ def guardar(res, p, carpeta):
                vida_bss_anios=r["L_bss"][k],
                energia_compra_MWh=float(desp.P_EG.clip(lower=0).sum() / 1e3),
                energia_venta_MWh=float(-desp.P_EG.clip(upper=0).sum() / 1e3),
-               desbalance_max_kW=float(np.abs(r["residuo"][k] * (1 - serie.A)).max()),
+               desbalance_max_kW=float((np.maximum(r["residuo"][k], 0) * (1 - serie.A)).max()),
+               energia_vertida_isla_kWh=float(np.sum(r["P_vert"][k]) * p["dt"]),
                SOC_min_obs=float(desp.SOC.min()), SOC_max_obs=float(desp.SOC.max()),
                P_EG_en_isla_max=float(np.abs(desp.P_EG[desp.A == 0]).max() if (desp.A == 0).any() else 0))
     rod = {kk: (float(v) if isinstance(v, (np.floating, float, int)) else v) for kk, v in rod.items()}

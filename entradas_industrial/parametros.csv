@@ -1,46 +1,46 @@
 grupo,parametro,valor,unidad,descripcion
 Horizonte,modo,anual,-,anual (8760 h). El proyecto final no permite días típicos
 Horizonte,dt,1,h,Paso de tiempo
-Horizonte,tasa_anual,0.12,-,Tasa de descuento anual i_a (se convierte a horaria)
-Inversion,C_PV,4000000,COP/kW,Costo del kW PV instalado en Barranquilla
-Inversion,C_WT,9900000,COP/kW,Costo del kW eólico instalado en Barranquilla
-Inversion,C_BSS,2700000,COP/kWh,Costo del kWh de batería LFP instalado (climatizada)
-Inversion,presupuesto,3600000000,COP,Presupuesto = 20 M COP por kW pico (180 kW)
-Operacion,Com_PV,25,COP/kWh,O&M variable PV
-Operacion,Com_WT,55,COP/kWh,O&M variable WT
-Operacion,Com_BSS_ch,35,COP/kWh,O&M variable BSS en carga
-Operacion,Com_BSS_dis,35,COP/kWh,O&M variable BSS en descarga
+Horizonte,tasa_anual,0.09,-,"Tasa social de descuento DNP, Resolución 1092 de 2022 (9 % efectiva anual)"
+Inversion,C_PV,3871000,COP/kW,"Superservicios (ago-2026), Canasta de Costos de Generación: CAPEX mediano solar 3871 M COP/MW"
+Inversion,C_WT,22970000,COP/kW,NREL Cost of Wind Energy Review 2023: turbina comercial (100 kW) 6327 USD/kW x tasa DIAN 3630.89
+Inversion,C_BSS,1645000,COP/kWh,"NREL ATB 2024, BESS comercial de 2 h (Moderado): 453 USD/kWh x tasa DIAN 3630.89"
+Inversion,presupuesto,9278000000,COP,"Valor presente (9 %, 15 años) de la factura anual a la red (1151 M COP/año)"
+Operacion,Com_PV,30,COP/kWh,NREL: O&M fijo = 1.2 % del CAPEX/año = 46 450 COP/kW-año / 1538 kWh/kW-año (Barranquilla)
+Operacion,Com_WT,50,COP/kWh,NREL Cost of Wind Energy Review 2023: OpEx 39 USD/kW-año / 2846 kWh/kW-año x tasa DIAN
+Operacion,Com_BSS_ch,70,COP/kWh,"NREL ATB 2024 BESS comercial: O&M fijo 2.5 % CAPEX/año, ~1 ciclo/día a DoD 0.8; mitad en carga"
+Operacion,Com_BSS_dis,70,COP/kWh,"NREL ATB 2024 BESS comercial: O&M fijo 2.5 % CAPEX/año, ~1 ciclo/día a DoD 0.8; mitad en descarga"
 PV,G_STC,1000,W/m2,Irradiancia en condiciones estándar
-PV,gamma,-0.004,1/C,Coeficiente de temperatura (−0.40 %/°C)
-PV,NOCT,45,C,Temperatura nominal de operación de la celda
-PV,eta_PE_PV,0.96,-,Eficiencia del inversor PV
-WT,v_ci,2.5,m/s,Velocidad de arranque
-WT,v_r,11,m/s,Velocidad nominal
-WT,v_co,25,m/s,Velocidad de corte
-WT,eta_PE_WT,0.95,-,Eficiencia del convertidor WT
-BSS,eta_PE_BSS,0.95,-,Eficiencia de la BSS (igual en carga y descarga)
-BSS,c_rate_ch,1,1/h,Potencia máxima de carga = c_rate_ch x Cap_BSS
-BSS,c_rate_dis,0.7,1/h,Potencia máxima de descarga = c_rate_dis x Cap_BSS
+PV,gamma,-0.0029,1/C,"Jinko Tiger Neo JKM580N-72HL4-V, ficha técnica: -0.29 %/°C"
+PV,NOCT,45,C,"Jinko JKM580N-72HL4-V, ficha técnica: NOCT 45 ± 2 °C"
+PV,eta_PE_PV,0.846,-,"Huawei SUN2000-100KTL-M2: eficiencia europea 98.4 % x (1 - 14 % pérdidas del sistema, NREL PVWatts) = 0.846"
+WT,v_ci,3.0,m/s,"TUGE150, especificación técnica v1.2: arranque 3-4 m/s (la curva produce desde 4 m/s)"
+WT,v_r,12,m/s,TUGE150: velocidad nominal 12 m/s
+WT,v_co,25,m/s,TUGE150: velocidad de corte 25 m/s
+WT,eta_PE_WT,1.0,-,TUGE150: curva de potencia eléctrica del fabricante y conexión directa a red (sin convertidor)
+BSS,eta_PE_BSS,0.922,-,NREL ATB 2024 BESS comercial: eficiencia ida y vuelta 85 % -> raíz = 0.922 por sentido
+BSS,c_rate_ch,0.5,1/h,BSLBATT ESS-GRID HV PACK: corriente nominal 68 A / 135 Ah = 0.5C
+BSS,c_rate_dis,0.5,1/h,BSLBATT ESS-GRID HV PACK: corriente nominal 68 A / 135 Ah = 0.5C
 BSS,SOC_max,1,-,Estado de carga máximo
 BSS,SOC_0,0.5,-,Estado de carga inicial (hora 0 del año)
 Degradacion,degradacion,si,-,si: modelo con degradación (extensión Grupo 4); no: modelo base
 Degradacion,DoD_min,0.5,-,Cota inferior de la profundidad de descarga (gen DoD)
-Degradacion,DoD_max,0.9,-,Cota superior de la profundidad de descarga (gen DoD)
-Degradacion,DoD_base,0.8,-,DoD fija del modelo base (SOC_min = 0.2) cuando degradacion = no
-Degradacion,N_ref,6000,ciclos,"Ciclos equivalentes de vida a DoD_ref (LFP, fin de vida 80 % SOH)"
-Degradacion,DoD_ref,0.8,-,DoD a la que se especifica N_ref
-Degradacion,k_wohler,1.25,-,Exponente de la curva de Wöhler N(DoD) = N_ref (DoD_ref/DoD)^k
-Degradacion,C_BSS_rep,2700000,COP/kWh,Costo de reposición del kWh de batería
-Degradacion,L_min,10,años,Vida útil mínima exigida a la batería (garantía)
-Degradacion,L_cal_ref,15,años,Vida calendario a 25 °C
+Degradacion,DoD_max,0.8,-,"BSLBATT ESS-GRID HV PACK, ficha: vida garantizada a 80 % DoD (6000 ciclos)"
+Degradacion,DoD_base,0.8,-,"Modelo base: DoD de la ficha BSLBATT HV PACK (80 %, SOC_min = 0.2)"
+Degradacion,N_ref,6000,ciclos,"BSLBATT ESS-GRID HV PACK, ficha: 6000 ciclos a 80 % DoD"
+Degradacion,DoD_ref,0.8,-,DoD a la que BSLBATT especifica N_ref
+Degradacion,k_wohler,1.47,-,Victron Lithium NG (LFP): 2500 ciclos a 80 % y 5000 a 50 % -> k = ln2/ln1.6
+Degradacion,C_BSS_rep,1645000,COP/kWh,Igual a C_BSS (NREL ATB 2024)
+Degradacion,L_min,10,años,"BSLBATT ESS-GRID HV PACK, ficha: garantía de 10 años"
+Degradacion,L_cal_ref,15,años,"BSLBATT ESS-GRID HV PACK, ficha: vida útil > 15 años"
 Degradacion,T_ref_bss,25,C,Temperatura de referencia del envejecimiento calendario
 Degradacion,T_bss,28,C,"Temperatura media de operación (media anual Barranquilla, NASA POWER)"
 Emisiones,EF_PV,0.041,kg CO2e/kWh,"Factor de ciclo de vida PV en techo (IPCC AR5, mediana)"
 Emisiones,EF_WT,0.04,kg CO2e/kWh,Ciclo de vida eólica de pequeña escala (entre IPCC 11 g y SWT 62 g)
-Emisiones,EF_BSS,0.023,kg CO2e/kWh,110 kg CO2e/kWh_cap (Peters 2017) / (6000 ciclos x 0.8 DoD)
+Emisiones,EF_BSS,0.0229,kg CO2e/kWh,"110 kg CO2e/kWh_cap (Peters 2017) / (6000 ciclos x 0.8 DoD, BSLBATT HV PACK)"
 Red,venta,si,-,Grupo 4: con venta. -P_EG_max <= P_EG <= P_EG_max
 Red,xnc_con_red,si,-,si: con red disponible la carga no crítica siempre se atiende
-NSGA-II,pob,100,-,Tamaño de la población (sintonización: 100 y 200)
+NSGA-II,pob,100,-,Tamaño de la población (indicación del docente: 100 y 200)
 NSGA-II,sbx_eta,15,-,Índice de distribución del cruce SBX
 NSGA-II,sbx_prob,0.9,-,Probabilidad de cruce por pareja
 NSGA-II,pm_eta,20,-,Índice de distribución de la mutación polinomial
@@ -55,9 +55,9 @@ HV,hv_ref_f1,1.1,-,Punto de referencia del HV (f1 normalizado)
 HV,hv_ref_f2,1.1,-,Punto de referencia del HV (f2 normalizado)
 HV,ventana_aplanamiento,300,-,Se analizan las últimas n generaciones
 HV,umbral_aplanamiento,1,%,Crecimiento acumulado máximo del HV en la ventana
-Operacion,C_EG,944,COP/kWh,CU Air-e 936 + sobretasa 8 COP/kWh; exento de contribución (Ley 1430/2010)
-Operacion,C_ENS,3500,COP/kWh,Costo de la demanda no crítica desconectada
-Cotas,Cap_PV_max,360,kW,Capacidad PV máxima = 2 x pico
-Cotas,Cap_WT_max,180,kW,Capacidad eólica máxima = 1 x pico
-Cotas,Cap_BSS_max,720,kWh,Capacidad de batería máxima = 4 h x pico
-Red,P_EG_max,270,kW,Límite de intercambio con la red = 1.5 x pico
+Operacion,C_EG,894.52,COP/kWh,Air-e nov-2026: CU Nivel 2 = 894.52 COP/kWh; industrial exento de contribución (Ley 1430/2010)
+Operacion,C_ENS,1881,COP/kWh,"CRO estrato 4 UPME, junio 2026 (CREG, doc. 0901-377 de 2026)"
+Cotas,Cap_PV_max,837,kW,"PV que produce el 100 % de la energía anual (máx. 1 MW, AGPE menor escala, CREG 174/2021)"
+Cotas,Cap_WT_max,363,kW,Eólica que produce el 100 % de la energía anual (máx. 1 MW)
+Cotas,Cap_BSS_max,3525,kWh,"Energía de un día promedio (la BSS hace como máximo ~1 ciclo diario, NREL ATB)"
+Red,P_EG_max,180,kW,Capacidad de la conexión existente = demanda pico (redondeada hacia arriba)
